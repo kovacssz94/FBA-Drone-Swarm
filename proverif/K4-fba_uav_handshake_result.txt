@@ -1,0 +1,300 @@
+Linear part:
+x25519_shared(left,x25519_public(right)) = x25519_shared(right,x25519_public(left))
+Completing equations...
+Completed equations:
+x25519_shared(left,x25519_public(right)) = x25519_shared(right,x25519_public(left))
+Convergent part: No equation.
+Process 0 (that is, the initial process):
+{1}new initiator_identity_secret: signing_key;
+{2}new responder_identity_secret: signing_key;
+{3}let initiator_public: verification_key = uav_verify_key(initiator_identity_secret) in
+{4}let responder_public: verification_key = uav_verify_key(responder_identity_secret) in
+{5}out(public_network, initiator_public);
+{6}out(public_network, responder_public);
+(
+    {7}!
+    {8}let identity_secret: signing_key = initiator_identity_secret in
+    {9}new ephemeral_i: scalar;
+    {10}new nonce_i: nonce;
+    {11}let public_i: point = x25519_public(ephemeral_i) in
+    {12}let transcript_i: bitstring = initial_transcript(research_swarm,mission_7,manifest_7,initiator_id,responder_id,nonce_i,public_i) in
+    {13}let signature_i: bitstring = uav_sign(hash(transcript_i),identity_secret) in
+    {14}event initiator_sent_m1(initiator_id,responder_id,nonce_i,public_i);
+    {15}out(public_network, neighbor_init(research_swarm,mission_7,manifest_7,initiator_id,responder_id,nonce_i,public_i,signature_i));
+    {16}in(public_network, neighbor_response(=initiator_id,=responder_id,=manifest_7,nonce_j: nonce,public_j: point,signature_j: bitstring));
+    {17}let transcript: bitstring = full_transcript(research_swarm,mission_7,manifest_7,initiator_id,responder_id,nonce_i,nonce_j,public_i,public_j) in
+    {18}let transcript_hash: bitstring = hash(transcript) in
+    {19}let expected_responder_signature: bitstring = hash(responder_signature_input(transcript)) in
+    {20}let =expected_responder_signature = uav_check_signature(signature_j,responder_public) in
+    {21}let shared: bitstring = x25519_shared(ephemeral_i,public_j) in
+    {22}let key_i_to_r: session_key = traffic_i_to_r(shared,transcript_hash) in
+    {23}let key_r_to_i: session_key = traffic_r_to_i(shared,transcript_hash) in
+    {24}let confirmation_key_i: session_key = confirmation_i_to_r(shared,transcript_hash) in
+    {25}let confirmation_key_j: session_key = confirmation_r_to_i(shared,transcript_hash) in
+    {26}event initiator_verified_m2(initiator_id,responder_id,transcript_hash,key_i_to_r,key_r_to_i);
+    {27}let confirmation_i: bitstring = hmac(initiator_confirmation_input(transcript_hash),confirmation_key_i) in
+    {28}event initiator_sent_m3(initiator_id,responder_id,transcript_hash,key_i_to_r,key_r_to_i);
+    {29}out(public_network, neighbor_finish(transcript_hash,confirmation_i));
+    {30}in(public_network, neighbor_ack(=transcript_hash,confirmation_j: bitstring));
+    {31}let expected_confirmation_j: bitstring = hmac(responder_confirmation_input(transcript_hash),confirmation_key_j) in
+    {32}let =expected_confirmation_j = confirmation_j in
+    {33}event initiator_accepted_session(initiator_id,responder_id,transcript_hash,key_i_to_r,key_r_to_i);
+    {34}in(public_network, protected_navigation(=responder_id,=initiator_id,=configuration_0,=navigation_state,sequence_r: nonce,protected_payload_r: bitstring));
+    {35}let aad_r: bitstring = navigation_aad(research_swarm,mission_7,manifest_7,configuration_0,responder_id,initiator_id,transcript_hash,navigation_state,sequence_r) in
+    {36}let frame_nonce_r: aead_nonce = nonce_r_to_i(shared,transcript_hash,sequence_r) in
+    {37}let payload_r: bitstring = aead_decrypt(protected_payload_r,key_r_to_i,frame_nonce_r,aad_r) in
+    {38}event navigation_received(responder_id,initiator_id,transcript_hash,configuration_0,navigation_state,sequence_r,payload_r);
+    {39}new sequence_i: nonce;
+    {40}let aad_i: bitstring = navigation_aad(research_swarm,mission_7,manifest_7,configuration_0,initiator_id,responder_id,transcript_hash,navigation_state,sequence_i) in
+    {41}let frame_nonce_i: aead_nonce = nonce_i_to_r(shared,transcript_hash,sequence_i) in
+    {42}event navigation_sent(initiator_id,responder_id,transcript_hash,configuration_0,navigation_state,sequence_i,initiator_navigation_secret);
+    {43}out(public_network, protected_navigation(initiator_id,responder_id,configuration_0,navigation_state,sequence_i,aead_encrypt(initiator_navigation_secret,key_i_to_r,frame_nonce_i,aad_i)))
+) | (
+    {44}!
+    {45}let identity_secret_1: signing_key = responder_identity_secret in
+    {46}in(public_network, neighbor_init(=research_swarm,=mission_7,=manifest_7,=initiator_id,=responder_id,nonce_i_1: nonce,public_i_1: point,signature_i_1: bitstring));
+    {47}let transcript_i_1: bitstring = initial_transcript(research_swarm,mission_7,manifest_7,initiator_id,responder_id,nonce_i_1,public_i_1) in
+    {48}let expected_initiator_signature: bitstring = hash(transcript_i_1) in
+    {49}let =expected_initiator_signature = uav_check_signature(signature_i_1,initiator_public) in
+    {50}event responder_verified_m1(initiator_id,responder_id,nonce_i_1,public_i_1);
+    {51}new ephemeral_j: scalar;
+    {52}new nonce_j_1: nonce;
+    {53}let public_j_1: point = x25519_public(ephemeral_j) in
+    {54}let transcript_1: bitstring = full_transcript(research_swarm,mission_7,manifest_7,initiator_id,responder_id,nonce_i_1,nonce_j_1,public_i_1,public_j_1) in
+    {55}let transcript_hash_1: bitstring = hash(transcript_1) in
+    {56}let shared_1: bitstring = x25519_shared(ephemeral_j,public_i_1) in
+    {57}let key_i_to_r_1: session_key = traffic_i_to_r(shared_1,transcript_hash_1) in
+    {58}let key_r_to_i_1: session_key = traffic_r_to_i(shared_1,transcript_hash_1) in
+    {59}let confirmation_key_i_1: session_key = confirmation_i_to_r(shared_1,transcript_hash_1) in
+    {60}let confirmation_key_j_1: session_key = confirmation_r_to_i(shared_1,transcript_hash_1) in
+    {61}let signature_j_1: bitstring = uav_sign(hash(responder_signature_input(transcript_1)),identity_secret_1) in
+    {62}event responder_sent_m2(initiator_id,responder_id,transcript_hash_1,key_i_to_r_1,key_r_to_i_1);
+    {63}out(public_network, neighbor_response(initiator_id,responder_id,manifest_7,nonce_j_1,public_j_1,signature_j_1));
+    {64}in(public_network, neighbor_finish(=transcript_hash_1,confirmation_i_1: bitstring));
+    {65}let expected_confirmation_i: bitstring = hmac(initiator_confirmation_input(transcript_hash_1),confirmation_key_i_1) in
+    {66}let =expected_confirmation_i = confirmation_i_1 in
+    {67}event responder_accepted_session(initiator_id,responder_id,transcript_hash_1,key_i_to_r_1,key_r_to_i_1);
+    {68}let confirmation_j_1: bitstring = hmac(responder_confirmation_input(transcript_hash_1),confirmation_key_j_1) in
+    {69}out(public_network, neighbor_ack(transcript_hash_1,confirmation_j_1));
+    {70}new sequence_r_1: nonce;
+    {71}let aad_r_1: bitstring = navigation_aad(research_swarm,mission_7,manifest_7,configuration_0,responder_id,initiator_id,transcript_hash_1,navigation_state,sequence_r_1) in
+    {72}let frame_nonce_r_1: aead_nonce = nonce_r_to_i(shared_1,transcript_hash_1,sequence_r_1) in
+    {73}event navigation_sent(responder_id,initiator_id,transcript_hash_1,configuration_0,navigation_state,sequence_r_1,responder_navigation_secret);
+    {74}out(public_network, protected_navigation(responder_id,initiator_id,configuration_0,navigation_state,sequence_r_1,aead_encrypt(responder_navigation_secret,key_r_to_i_1,frame_nonce_r_1,aad_r_1)));
+    {75}in(public_network, protected_navigation(=initiator_id,=responder_id,=configuration_0,=navigation_state,sequence_i_1: nonce,protected_payload_i: bitstring));
+    {76}let aad_i_1: bitstring = navigation_aad(research_swarm,mission_7,manifest_7,configuration_0,initiator_id,responder_id,transcript_hash_1,navigation_state,sequence_i_1) in
+    {77}let frame_nonce_i_1: aead_nonce = nonce_i_to_r(shared_1,transcript_hash_1,sequence_i_1) in
+    {78}let payload_i: bitstring = aead_decrypt(protected_payload_i,key_i_to_r_1,frame_nonce_i_1,aad_i_1) in
+    {79}event navigation_received(initiator_id,responder_id,transcript_hash_1,configuration_0,navigation_state,sequence_i_1,payload_i)
+) | (
+    {80}phase 1;
+    {81}out(public_network, initiator_identity_secret);
+    {82}out(public_network, responder_identity_secret)
+)
+
+--  Process 1 (that is, process 0, with let moved downwards):
+{1}new initiator_identity_secret: signing_key;
+{2}new responder_identity_secret: signing_key;
+{3}let initiator_public: verification_key = uav_verify_key(initiator_identity_secret) in
+{5}out(public_network, initiator_public);
+{4}let responder_public: verification_key = uav_verify_key(responder_identity_secret) in
+{6}out(public_network, responder_public);
+(
+    {7}!
+    {9}new ephemeral_i: scalar;
+    {10}new nonce_i: nonce;
+    {11}let public_i: point = x25519_public(ephemeral_i) in
+    {14}event initiator_sent_m1(initiator_id,responder_id,nonce_i,public_i);
+    {12}let transcript_i: bitstring = initial_transcript(research_swarm,mission_7,manifest_7,initiator_id,responder_id,nonce_i,public_i) in
+    {8}let identity_secret: signing_key = initiator_identity_secret in
+    {13}let signature_i: bitstring = uav_sign(hash(transcript_i),identity_secret) in
+    {15}out(public_network, neighbor_init(research_swarm,mission_7,manifest_7,initiator_id,responder_id,nonce_i,public_i,signature_i));
+    {16}in(public_network, neighbor_response(=initiator_id,=responder_id,=manifest_7,nonce_j: nonce,public_j: point,signature_j: bitstring));
+    {17}let transcript: bitstring = full_transcript(research_swarm,mission_7,manifest_7,initiator_id,responder_id,nonce_i,nonce_j,public_i,public_j) in
+    {19}let expected_responder_signature: bitstring = hash(responder_signature_input(transcript)) in
+    {20}let =expected_responder_signature = uav_check_signature(signature_j,responder_public) in
+    {21}let shared: bitstring = x25519_shared(ephemeral_i,public_j) in
+    {18}let transcript_hash: bitstring = hash(transcript) in
+    {23}let key_r_to_i: session_key = traffic_r_to_i(shared,transcript_hash) in
+    {22}let key_i_to_r: session_key = traffic_i_to_r(shared,transcript_hash) in
+    {26}event initiator_verified_m2(initiator_id,responder_id,transcript_hash,key_i_to_r,key_r_to_i);
+    {28}event initiator_sent_m3(initiator_id,responder_id,transcript_hash,key_i_to_r,key_r_to_i);
+    {24}let confirmation_key_i: session_key = confirmation_i_to_r(shared,transcript_hash) in
+    {27}let confirmation_i: bitstring = hmac(initiator_confirmation_input(transcript_hash),confirmation_key_i) in
+    {29}out(public_network, neighbor_finish(transcript_hash,confirmation_i));
+    {30}in(public_network, neighbor_ack(=transcript_hash,confirmation_j: bitstring));
+    {25}let confirmation_key_j: session_key = confirmation_r_to_i(shared,transcript_hash) in
+    {31}let expected_confirmation_j: bitstring = hmac(responder_confirmation_input(transcript_hash),confirmation_key_j) in
+    {32}let =expected_confirmation_j = confirmation_j in
+    {33}event initiator_accepted_session(initiator_id,responder_id,transcript_hash,key_i_to_r,key_r_to_i);
+    {34}in(public_network, protected_navigation(=responder_id,=initiator_id,=configuration_0,=navigation_state,sequence_r: nonce,protected_payload_r: bitstring));
+    {36}let frame_nonce_r: aead_nonce = nonce_r_to_i(shared,transcript_hash,sequence_r) in
+    {35}let aad_r: bitstring = navigation_aad(research_swarm,mission_7,manifest_7,configuration_0,responder_id,initiator_id,transcript_hash,navigation_state,sequence_r) in
+    {37}let payload_r: bitstring = aead_decrypt(protected_payload_r,key_r_to_i,frame_nonce_r,aad_r) in
+    {38}event navigation_received(responder_id,initiator_id,transcript_hash,configuration_0,navigation_state,sequence_r,payload_r);
+    {39}new sequence_i: nonce;
+    {42}event navigation_sent(initiator_id,responder_id,transcript_hash,configuration_0,navigation_state,sequence_i,initiator_navigation_secret);
+    {41}let frame_nonce_i: aead_nonce = nonce_i_to_r(shared,transcript_hash,sequence_i) in
+    {40}let aad_i: bitstring = navigation_aad(research_swarm,mission_7,manifest_7,configuration_0,initiator_id,responder_id,transcript_hash,navigation_state,sequence_i) in
+    {43}out(public_network, protected_navigation(initiator_id,responder_id,configuration_0,navigation_state,sequence_i,aead_encrypt(initiator_navigation_secret,key_i_to_r,frame_nonce_i,aad_i)))
+) | (
+    {44}!
+    {46}in(public_network, neighbor_init(=research_swarm,=mission_7,=manifest_7,=initiator_id,=responder_id,nonce_i_1: nonce,public_i_1: point,signature_i_1: bitstring));
+    {47}let transcript_i_1: bitstring = initial_transcript(research_swarm,mission_7,manifest_7,initiator_id,responder_id,nonce_i_1,public_i_1) in
+    {48}let expected_initiator_signature: bitstring = hash(transcript_i_1) in
+    {49}let =expected_initiator_signature = uav_check_signature(signature_i_1,initiator_public) in
+    {50}event responder_verified_m1(initiator_id,responder_id,nonce_i_1,public_i_1);
+    {51}new ephemeral_j: scalar;
+    {52}new nonce_j_1: nonce;
+    {56}let shared_1: bitstring = x25519_shared(ephemeral_j,public_i_1) in
+    {53}let public_j_1: point = x25519_public(ephemeral_j) in
+    {54}let transcript_1: bitstring = full_transcript(research_swarm,mission_7,manifest_7,initiator_id,responder_id,nonce_i_1,nonce_j_1,public_i_1,public_j_1) in
+    {55}let transcript_hash_1: bitstring = hash(transcript_1) in
+    {58}let key_r_to_i_1: session_key = traffic_r_to_i(shared_1,transcript_hash_1) in
+    {57}let key_i_to_r_1: session_key = traffic_i_to_r(shared_1,transcript_hash_1) in
+    {62}event responder_sent_m2(initiator_id,responder_id,transcript_hash_1,key_i_to_r_1,key_r_to_i_1);
+    {45}let identity_secret_1: signing_key = responder_identity_secret in
+    {61}let signature_j_1: bitstring = uav_sign(hash(responder_signature_input(transcript_1)),identity_secret_1) in
+    {63}out(public_network, neighbor_response(initiator_id,responder_id,manifest_7,nonce_j_1,public_j_1,signature_j_1));
+    {64}in(public_network, neighbor_finish(=transcript_hash_1,confirmation_i_1: bitstring));
+    {59}let confirmation_key_i_1: session_key = confirmation_i_to_r(shared_1,transcript_hash_1) in
+    {65}let expected_confirmation_i: bitstring = hmac(initiator_confirmation_input(transcript_hash_1),confirmation_key_i_1) in
+    {66}let =expected_confirmation_i = confirmation_i_1 in
+    {67}event responder_accepted_session(initiator_id,responder_id,transcript_hash_1,key_i_to_r_1,key_r_to_i_1);
+    {60}let confirmation_key_j_1: session_key = confirmation_r_to_i(shared_1,transcript_hash_1) in
+    {68}let confirmation_j_1: bitstring = hmac(responder_confirmation_input(transcript_hash_1),confirmation_key_j_1) in
+    {69}out(public_network, neighbor_ack(transcript_hash_1,confirmation_j_1));
+    {70}new sequence_r_1: nonce;
+    {73}event navigation_sent(responder_id,initiator_id,transcript_hash_1,configuration_0,navigation_state,sequence_r_1,responder_navigation_secret);
+    {72}let frame_nonce_r_1: aead_nonce = nonce_r_to_i(shared_1,transcript_hash_1,sequence_r_1) in
+    {71}let aad_r_1: bitstring = navigation_aad(research_swarm,mission_7,manifest_7,configuration_0,responder_id,initiator_id,transcript_hash_1,navigation_state,sequence_r_1) in
+    {74}out(public_network, protected_navigation(responder_id,initiator_id,configuration_0,navigation_state,sequence_r_1,aead_encrypt(responder_navigation_secret,key_r_to_i_1,frame_nonce_r_1,aad_r_1)));
+    {75}in(public_network, protected_navigation(=initiator_id,=responder_id,=configuration_0,=navigation_state,sequence_i_1: nonce,protected_payload_i: bitstring));
+    {77}let frame_nonce_i_1: aead_nonce = nonce_i_to_r(shared_1,transcript_hash_1,sequence_i_1) in
+    {76}let aad_i_1: bitstring = navigation_aad(research_swarm,mission_7,manifest_7,configuration_0,initiator_id,responder_id,transcript_hash_1,navigation_state,sequence_i_1) in
+    {78}let payload_i: bitstring = aead_decrypt(protected_payload_i,key_i_to_r_1,frame_nonce_i_1,aad_i_1) in
+    {79}event navigation_received(initiator_id,responder_id,transcript_hash_1,configuration_0,navigation_state,sequence_i_1,payload_i)
+) | (
+    {80}phase 1;
+    {81}out(public_network, initiator_identity_secret);
+    {82}out(public_network, responder_identity_secret)
+)
+
+-- Query event(responder_verified_m1(i,r,ni,ei)) ==> event(initiator_sent_m1(i,r,ni,ei)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 200 rules (83 with conclusion selected). Queue: 172 rules.
+400 rules inserted. Base: 389 rules (197 with conclusion selected). Queue: 23 rules.
+600 rules inserted. Base: 465 rules (205 with conclusion selected). Queue: 20 rules.
+800 rules inserted. Base: 536 rules (215 with conclusion selected). Queue: 10 rules.
+Starting query event(responder_verified_m1(i,r,ni,ei)) ==> event(initiator_sent_m1(i,r,ni,ei))
+goal reachable: b-event(initiator_sent_m1(initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))) -> event(responder_verified_m1(initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1)))
+Abbreviations:
+nonce_i_2 = nonce_i[!1 = @sid]
+ephemeral_i_1 = ephemeral_i[!1 = @sid]
+RESULT event(responder_verified_m1(i,r,ni,ei)) ==> event(initiator_sent_m1(i,r,ni,ei)) is true.
+-- Query inj-event(initiator_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) ==> inj-event(responder_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 200 rules (83 with conclusion selected). Queue: 173 rules.
+400 rules inserted. Base: 391 rules (196 with conclusion selected). Queue: 24 rules.
+600 rules inserted. Base: 486 rules (204 with conclusion selected). Queue: 31 rules.
+800 rules inserted. Base: 534 rules (212 with conclusion selected). Queue: 22 rules.
+Starting query inj-event(initiator_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) ==> inj-event(responder_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2))
+goal reachable: b-inj-event(responder_accepted_session(initiator_id[],responder_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),traffic_i_to_r(x25519_shared(ephemeral_i_1,x25519_public(ephemeral_j_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),traffic_r_to_i(x25519_shared(ephemeral_i_1,x25519_public(ephemeral_j_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),@occ67_1) -> inj-event(initiator_accepted_session(initiator_id[],responder_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),traffic_i_to_r(x25519_shared(ephemeral_i_1,x25519_public(ephemeral_j_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),traffic_r_to_i(x25519_shared(ephemeral_i_1,x25519_public(ephemeral_j_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),@occ33_1)
+The hypothesis occurs strictly before the conclusion.
+Abbreviations:
+nonce_i_2 = nonce_i[!1 = @sid]
+ephemeral_i_1 = ephemeral_i[!1 = @sid]
+nonce_j_2 = nonce_j_1[signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+ephemeral_j_1 = ephemeral_j[signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+@occ33_1 = @occ33[confirmation_j = hmac(responder_confirmation_input(hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),confirmation_r_to_i(x25519_shared(ephemeral_i_1,x25519_public(ephemeral_j_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),signature_j = uav_sign(hash(responder_signature_input(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),responder_identity_secret[]),public_j = x25519_public(ephemeral_j_1),nonce_j = nonce_j_2,!1 = @sid]
+@occ67_1 = @occ67[confirmation_i_1 = hmac(initiator_confirmation_input(hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),confirmation_i_to_r(x25519_shared(ephemeral_i_1,x25519_public(ephemeral_j_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+RESULT inj-event(initiator_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) ==> inj-event(responder_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) is true.
+-- Query inj-event(responder_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) ==> inj-event(initiator_sent_m3(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 200 rules (83 with conclusion selected). Queue: 174 rules.
+400 rules inserted. Base: 391 rules (195 with conclusion selected). Queue: 26 rules.
+600 rules inserted. Base: 490 rules (204 with conclusion selected). Queue: 30 rules.
+800 rules inserted. Base: 548 rules (213 with conclusion selected). Queue: 23 rules.
+Starting query inj-event(responder_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) ==> inj-event(initiator_sent_m3(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2))
+goal reachable: b-inj-event(initiator_sent_m3(initiator_id[],responder_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),traffic_i_to_r(x25519_shared(ephemeral_i_1,x25519_public(ephemeral_j_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),traffic_r_to_i(x25519_shared(ephemeral_i_1,x25519_public(ephemeral_j_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),@occ28_1) -> inj-event(responder_accepted_session(initiator_id[],responder_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),traffic_i_to_r(x25519_shared(ephemeral_i_1,x25519_public(ephemeral_j_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),traffic_r_to_i(x25519_shared(ephemeral_i_1,x25519_public(ephemeral_j_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),@occ67_2)
+The hypothesis occurs strictly before the conclusion.
+Abbreviations:
+nonce_i_2 = nonce_i[!1 = @sid]
+ephemeral_i_1 = ephemeral_i[!1 = @sid]
+nonce_j_2 = nonce_j_1[signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+ephemeral_j_1 = ephemeral_j[signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+@occ67_2 = @occ67_1[confirmation_i_1 = hmac(initiator_confirmation_input(hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),confirmation_i_to_r(x25519_shared(ephemeral_i_1,x25519_public(ephemeral_j_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+@occ28_1 = @occ28[signature_j = uav_sign(hash(responder_signature_input(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),responder_identity_secret[]),public_j = x25519_public(ephemeral_j_1),nonce_j = nonce_j_2,!1 = @sid]
+RESULT inj-event(responder_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) ==> inj-event(initiator_sent_m3(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) is true.
+-- Query inj-event(navigation_received(sender,receiver,transcript_hash_2,configuration,frame_type,sequence,payload)) ==> inj-event(navigation_sent(sender,receiver,transcript_hash_2,configuration,frame_type,sequence,payload)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 200 rules (83 with conclusion selected). Queue: 175 rules.
+400 rules inserted. Base: 391 rules (195 with conclusion selected). Queue: 27 rules.
+600 rules inserted. Base: 497 rules (204 with conclusion selected). Queue: 41 rules.
+800 rules inserted. Base: 549 rules (210 with conclusion selected). Queue: 18 rules.
+1000 rules inserted. Base: 611 rules (217 with conclusion selected). Queue: 18 rules.
+Starting query inj-event(navigation_received(sender,receiver,transcript_hash_2,configuration,frame_type,sequence,payload)) ==> inj-event(navigation_sent(sender,receiver,transcript_hash_2,configuration,frame_type,sequence,payload))
+goal reachable: b-inj-event(navigation_sent(responder_id[],initiator_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),configuration_0[],navigation_state[],sequence_r_2,responder_navigation_secret[]),@occ73_1) -> inj-event(navigation_received(responder_id[],initiator_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),configuration_0[],navigation_state[],sequence_r_2,responder_navigation_secret[]),@occ38_1)
+The hypothesis occurs strictly before the conclusion.
+Abbreviations:
+nonce_i_2 = nonce_i[!1 = @sid]
+ephemeral_i_1 = ephemeral_i[!1 = @sid]
+nonce_j_2 = nonce_j_1[signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+ephemeral_j_1 = ephemeral_j[signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+sequence_r_2 = sequence_r_1[confirmation_i_1 = hmac(initiator_confirmation_input(hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),confirmation_i_to_r(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+@occ38_1 = @occ38[protected_payload_r = aead_encrypt(responder_navigation_secret[],traffic_r_to_i(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),nonce_r_to_i(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),sequence_r_2),navigation_aad(research_swarm[],mission_7[],manifest_7[],configuration_0[],responder_id[],initiator_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),navigation_state[],sequence_r_2)),sequence_r = sequence_r_2,confirmation_j = hmac(responder_confirmation_input(hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),confirmation_r_to_i(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),signature_j = uav_sign(hash(responder_signature_input(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),responder_identity_secret[]),public_j = x25519_public(ephemeral_j_1),nonce_j = nonce_j_2,!1 = @sid]
+@occ73_1 = @occ73[confirmation_i_1 = hmac(initiator_confirmation_input(hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),confirmation_i_to_r(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+goal reachable: b-inj-event(navigation_sent(initiator_id[],responder_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),configuration_0[],navigation_state[],sequence_i_2,initiator_navigation_secret[]),@occ42_1) && b-event(@p_act_bitstring(@occ75_2,protected_navigation(initiator_id[],responder_id[],configuration_0[],navigation_state[],sequence_i_2,aead_encrypt(initiator_navigation_secret[],traffic_i_to_r(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),nonce_i_to_r(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),sequence_i_2),navigation_aad(research_swarm[],mission_7[],manifest_7[],configuration_0[],initiator_id[],responder_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),navigation_state[],sequence_i_2))))) && b-inj-event(navigation_sent(responder_id[],initiator_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),configuration_0[],navigation_state[],sequence_r_2,responder_navigation_secret[]),@occ73_1) -> inj-event(navigation_received(initiator_id[],responder_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),configuration_0[],navigation_state[],sequence_i_2,initiator_navigation_secret[]),@occ79_1)
+The 1st, 2nd, 3rd hypotheses occur strictly before the conclusion.
+Abbreviations:
+nonce_i_2 = nonce_i[!1 = @sid]
+ephemeral_i_1 = ephemeral_i[!1 = @sid]
+nonce_j_2 = nonce_j_1[signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+ephemeral_j_1 = ephemeral_j[signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+sequence_r_2 = sequence_r_1[confirmation_i_1 = hmac(initiator_confirmation_input(hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),confirmation_i_to_r(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+sequence_i_2 = sequence_i[protected_payload_r = aead_encrypt(responder_navigation_secret[],traffic_r_to_i(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),nonce_r_to_i(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),sequence_r_2),navigation_aad(research_swarm[],mission_7[],manifest_7[],configuration_0[],responder_id[],initiator_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),navigation_state[],sequence_r_2)),sequence_r = sequence_r_2,confirmation_j = hmac(responder_confirmation_input(hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),confirmation_r_to_i(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),signature_j = uav_sign(hash(responder_signature_input(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),responder_identity_secret[]),public_j = x25519_public(ephemeral_j_1),nonce_j = nonce_j_2,!1 = @sid]
+@occ79_1 = @occ79[protected_payload_i = aead_encrypt(initiator_navigation_secret[],traffic_i_to_r(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),nonce_i_to_r(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),sequence_i_2),navigation_aad(research_swarm[],mission_7[],manifest_7[],configuration_0[],initiator_id[],responder_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),navigation_state[],sequence_i_2)),sequence_i_1 = sequence_i_2,confirmation_i_1 = hmac(initiator_confirmation_input(hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),confirmation_i_to_r(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+@occ42_1 = @occ42[protected_payload_r = aead_encrypt(responder_navigation_secret[],traffic_r_to_i(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),nonce_r_to_i(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),sequence_r_2),navigation_aad(research_swarm[],mission_7[],manifest_7[],configuration_0[],responder_id[],initiator_id[],hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))),navigation_state[],sequence_r_2)),sequence_r = sequence_r_2,confirmation_j = hmac(responder_confirmation_input(hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),confirmation_r_to_i(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),signature_j = uav_sign(hash(responder_signature_input(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),responder_identity_secret[]),public_j = x25519_public(ephemeral_j_1),nonce_j = nonce_j_2,!1 = @sid]
+@occ75_2 = @occ75_1[!1 = @sid_1]
+@occ73_1 = @occ73[confirmation_i_1 = hmac(initiator_confirmation_input(hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1)))),confirmation_i_to_r(x25519_shared(ephemeral_j_1,x25519_public(ephemeral_i_1)),hash(full_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,nonce_j_2,x25519_public(ephemeral_i_1),x25519_public(ephemeral_j_1))))),signature_i_1 = uav_sign(hash(initial_transcript(research_swarm[],mission_7[],manifest_7[],initiator_id[],responder_id[],nonce_i_2,x25519_public(ephemeral_i_1))),initiator_identity_secret[]),public_i_1 = x25519_public(ephemeral_i_1),nonce_i_1 = nonce_i_2,!1 = @sid_1]
+RESULT inj-event(navigation_received(sender,receiver,transcript_hash_2,configuration,frame_type,sequence,payload)) ==> inj-event(navigation_sent(sender,receiver,transcript_hash_2,configuration,frame_type,sequence,payload)) is true.
+-- Query not attacker_bitstring_p1(initiator_navigation_secret[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 200 rules (83 with conclusion selected). Queue: 171 rules.
+400 rules inserted. Base: 389 rules (197 with conclusion selected). Queue: 21 rules.
+600 rules inserted. Base: 463 rules (204 with conclusion selected). Queue: 19 rules.
+800 rules inserted. Base: 537 rules (214 with conclusion selected). Queue: 10 rules.
+Starting query not attacker_bitstring_p1(initiator_navigation_secret[])
+RESULT not attacker_bitstring_p1(initiator_navigation_secret[]) is true.
+-- Query not attacker_bitstring_p1(responder_navigation_secret[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 200 rules (83 with conclusion selected). Queue: 171 rules.
+400 rules inserted. Base: 389 rules (197 with conclusion selected). Queue: 21 rules.
+600 rules inserted. Base: 463 rules (204 with conclusion selected). Queue: 19 rules.
+800 rules inserted. Base: 537 rules (214 with conclusion selected). Queue: 10 rules.
+Starting query not attacker_bitstring_p1(responder_navigation_secret[])
+RESULT not attacker_bitstring_p1(responder_navigation_secret[]) is true.
+
+--------------------------------------------------------------
+Verification summary:
+
+Query event(responder_verified_m1(i,r,ni,ei)) ==> event(initiator_sent_m1(i,r,ni,ei)) is true.
+
+Query inj-event(initiator_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) ==> inj-event(responder_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) is true.
+
+Query inj-event(responder_accepted_session(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) ==> inj-event(initiator_sent_m3(i,r,transcript_hash_2,key_i_to_r_2,key_r_to_i_2)) is true.
+
+Query inj-event(navigation_received(sender,receiver,transcript_hash_2,configuration,frame_type,sequence,payload)) ==> inj-event(navigation_sent(sender,receiver,transcript_hash_2,configuration,frame_type,sequence,payload)) is true.
+
+Query not attacker_bitstring_p1(initiator_navigation_secret[]) is true.
+
+Query not attacker_bitstring_p1(responder_navigation_secret[]) is true.
+
+--------------------------------------------------------------
+

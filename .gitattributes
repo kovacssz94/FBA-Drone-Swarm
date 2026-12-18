@@ -1,2 +1,11 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+*.py text eol=lf
+*.md text eol=lf
+*.csv -text
+*.json -text
+*.sh text eol=lf
+proverif/*.pv -text
+proverif/*_result.txt -text
+prototype/src/**/*.py -text
+prototype/tests/*.py -text

@@ -1,0 +1,392 @@
+{
+  "heterogeneous": {
+    "quorums": [
+      "ABCDF",
+      "ABCDG",
+      "ABCEF",
+      "ABCEG",
+      "ABCFG",
+      "ABDEF",
+      "ABDEG",
+      "ABDFG",
+      "ABEFG",
+      "ACDEF",
+      "ACDEG",
+      "ACDFG",
+      "ACEFG",
+      "ADEFG",
+      "BCDEF",
+      "BCDEG",
+      "BCDFG",
+      "BCEFG",
+      "BDEFG",
+      "ABCDEF",
+      "ABCDEG",
+      "ABCDFG",
+      "ABCEFG",
+      "ABDEFG",
+      "ACDEFG",
+      "BCDEFG",
+      "ABCDEFG"
+    ],
+    "minimal": [
+      "ABCDF",
+      "ABCDG",
+      "ABCEF",
+      "ABCEG",
+      "ABCFG",
+      "ABDEF",
+      "ABDEG",
+      "ABDFG",
+      "ABEFG",
+      "ACDEF",
+      "ACDEG",
+      "ACDFG",
+      "ACEFG",
+      "ADEFG",
+      "BCDEF",
+      "BCDEG",
+      "BCDFG",
+      "BCEFG",
+      "BDEFG"
+    ],
+    "min_intersection": 3,
+    "min_correct_overlap": 1,
+    "viable_minimal_by_outage": {
+      "": [
+        "ABCDF",
+        "ABCDG",
+        "ABCEF",
+        "ABCEG",
+        "ABCFG",
+        "ABDEF",
+        "ABDEG",
+        "ABDFG",
+        "ABEFG",
+        "ACDEF",
+        "ACDEG",
+        "ACDFG",
+        "ACEFG",
+        "ADEFG",
+        "BCDEF",
+        "BCDEG",
+        "BCDFG",
+        "BCEFG",
+        "BDEFG"
+      ],
+      "A": [
+        "BCDEF",
+        "BCDEG",
+        "BCDFG",
+        "BCEFG",
+        "BDEFG"
+      ],
+      "B": [
+        "ACDEF",
+        "ACDEG",
+        "ACDFG",
+        "ACEFG",
+        "ADEFG"
+      ],
+      "C": [
+        "ABDEF",
+        "ABDEG",
+        "ABDFG",
+        "ABEFG",
+        "ADEFG",
+        "BDEFG"
+      ],
+      "D": [
+        "ABCEF",
+        "ABCEG",
+        "ABCFG",
+        "ABEFG",
+        "ACEFG",
+        "BCEFG"
+      ],
+      "E": [
+        "ABCDF",
+        "ABCDG",
+        "ABCFG",
+        "ABDFG",
+        "ACDFG",
+        "BCDFG"
+      ],
+      "F": [
+        "ABCDG",
+        "ABCEG",
+        "ABDEG",
+        "ACDEG",
+        "BCDEG"
+      ],
+      "G": [
+        "ABCDF",
+        "ABCEF",
+        "ABDEF",
+        "ACDEF",
+        "BCDEF"
+      ],
+      "AB": [],
+      "AC": [
+        "BDEFG"
+      ],
+      "AD": [
+        "BCEFG"
+      ],
+      "AE": [
+        "BCDFG"
+      ],
+      "AF": [
+        "BCDEG"
+      ],
+      "AG": [
+        "BCDEF"
+      ],
+      "BC": [
+        "ADEFG"
+      ],
+      "BD": [
+        "ACEFG"
+      ],
+      "BE": [
+        "ACDFG"
+      ],
+      "BF": [
+        "ACDEG"
+      ],
+      "BG": [
+        "ACDEF"
+      ],
+      "CD": [
+        "ABEFG"
+      ],
+      "CE": [
+        "ABDFG"
+      ],
+      "CF": [
+        "ABDEG"
+      ],
+      "CG": [
+        "ABDEF"
+      ],
+      "DE": [
+        "ABCFG"
+      ],
+      "DF": [
+        "ABCEG"
+      ],
+      "DG": [
+        "ABCEF"
+      ],
+      "EF": [
+        "ABCDG"
+      ],
+      "EG": [
+        "ABCDF"
+      ],
+      "FG": []
+    }
+  },
+  "uniform": {
+    "quorums": [
+      "ABCDE",
+      "ABCDF",
+      "ABCDG",
+      "ABCEF",
+      "ABCEG",
+      "ABCFG",
+      "ABDEF",
+      "ABDEG",
+      "ABDFG",
+      "ABEFG",
+      "ACDEF",
+      "ACDEG",
+      "ACDFG",
+      "ACEFG",
+      "ADEFG",
+      "BCDEF",
+      "BCDEG",
+      "BCDFG",
+      "BCEFG",
+      "BDEFG",
+      "CDEFG",
+      "ABCDEF",
+      "ABCDEG",
+      "ABCDFG",
+      "ABCEFG",
+      "ABDEFG",
+      "ACDEFG",
+      "BCDEFG",
+      "ABCDEFG"
+    ],
+    "minimal": [
+      "ABCDE",
+      "ABCDF",
+      "ABCDG",
+      "ABCEF",
+      "ABCEG",
+      "ABCFG",
+      "ABDEF",
+      "ABDEG",
+      "ABDFG",
+      "ABEFG",
+      "ACDEF",
+      "ACDEG",
+      "ACDFG",
+      "ACEFG",
+      "ADEFG",
+      "BCDEF",
+      "BCDEG",
+      "BCDFG",
+      "BCEFG",
+      "BDEFG",
+      "CDEFG"
+    ],
+    "min_intersection": 3,
+    "min_correct_overlap": 1,
+    "viable_minimal_by_outage": {
+      "": [
+        "ABCDE",
+        "ABCDF",
+        "ABCDG",
+        "ABCEF",
+        "ABCEG",
+        "ABCFG",
+        "ABDEF",
+        "ABDEG",
+        "ABDFG",
+        "ABEFG",
+        "ACDEF",
+        "ACDEG",
+        "ACDFG",
+        "ACEFG",
+        "ADEFG",
+        "BCDEF",
+        "BCDEG",
+        "BCDFG",
+        "BCEFG",
+        "BDEFG",
+        "CDEFG"
+      ],
+      "A": [
+        "BCDEF",
+        "BCDEG",
+        "BCDFG",
+        "BCEFG",
+        "BDEFG",
+        "CDEFG"
+      ],
+      "B": [
+        "ACDEF",
+        "ACDEG",
+        "ACDFG",
+        "ACEFG",
+        "ADEFG",
+        "CDEFG"
+      ],
+      "C": [
+        "ABDEF",
+        "ABDEG",
+        "ABDFG",
+        "ABEFG",
+        "ADEFG",
+        "BDEFG"
+      ],
+      "D": [
+        "ABCEF",
+        "ABCEG",
+        "ABCFG",
+        "ABEFG",
+        "ACEFG",
+        "BCEFG"
+      ],
+      "E": [
+        "ABCDF",
+        "ABCDG",
+        "ABCFG",
+        "ABDFG",
+        "ACDFG",
+        "BCDFG"
+      ],
+      "F": [
+        "ABCDE",
+        "ABCDG",
+        "ABCEG",
+        "ABDEG",
+        "ACDEG",
+        "BCDEG"
+      ],
+      "G": [
+        "ABCDE",
+        "ABCDF",
+        "ABCEF",
+        "ABDEF",
+        "ACDEF",
+        "BCDEF"
+      ],
+      "AB": [
+        "CDEFG"
+      ],
+      "AC": [
+        "BDEFG"
+      ],
+      "AD": [
+        "BCEFG"
+      ],
+      "AE": [
+        "BCDFG"
+      ],
+      "AF": [
+        "BCDEG"
+      ],
+      "AG": [
+        "BCDEF"
+      ],
+      "BC": [
+        "ADEFG"
+      ],
+      "BD": [
+        "ACEFG"
+      ],
+      "BE": [
+        "ACDFG"
+      ],
+      "BF": [
+        "ACDEG"
+      ],
+      "BG": [
+        "ACDEF"
+      ],
+      "CD": [
+        "ABEFG"
+      ],
+      "CE": [
+        "ABDFG"
+      ],
+      "CF": [
+        "ABDEG"
+      ],
+      "CG": [
+        "ABDEF"
+      ],
+      "DE": [
+        "ABCFG"
+      ],
+      "DF": [
+        "ABCEG"
+      ],
+      "DG": [
+        "ABCEF"
+      ],
+      "EF": [
+        "ABCDG"
+      ],
+      "EG": [
+        "ABCDF"
+      ],
+      "FG": [
+        "ABCDE"
+      ]
+    }
+  }
+}

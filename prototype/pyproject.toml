@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68,<69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fba-uav-prototype"
+version = "0.3.0"
+description = "Research prototype for manifest-governed FBA in UAV swarms"
+readme = "README.md"
+requires-python = ">=3.7"
+dependencies = [
+  "cryptography>=2.6,<42; python_version < '3.8'",
+  "cryptography>=41; python_version >= '3.8'",
+]
+
+[project.optional-dependencies]
+benchmark = [
+  "psutil>=5.5,<6; python_version < '3.8'",
+  "psutil>=5.9; python_version >= '3.8'",
+]
+
+[project.scripts]
+fba-uav-demo = "fba_uav.cli:main"
+fba-uav-benchmark = "fba_uav.benchmark:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

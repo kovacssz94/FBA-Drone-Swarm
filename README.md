@@ -1,0 +1,46 @@
+# FBA for drone swarms
+
+Reproducibility materials for *Manifest-Bound Federated Consensus for Byzantine-Resilient Drone Swarms with PUF-Backed Authentication*.
+
+This repository contains the two ProVerif models and their recorded results, the Python benchmark prototype, a single Raspberry Pi 4B measurement campaign and five supplementary software studies. The prototype measures local processing. It uses synthetic identities and assumes valid sensor and replacement evidence. It does not implement a flight controller or physical PUF reconstruction.
+
+## Reproduce the results
+
+Use Python 3.12 in a clean virtual environment. The supplementary experiments used Python 3.12.3 on Windows. The Pi measurements used a separate environment described in the [benchmark notes](prototype/README.md). From the repository root, create and activate the environment.
+
+```sh
+python -m venv .venv
+```
+
+In PowerShell use `./.venv/Scripts/Activate.ps1`. On Linux or macOS use `. .venv/bin/activate`. Then run
+
+```sh
+python -m pip install -r requirements.txt
+python reproduce.py
+```
+
+The runner checks the archived Pi statistics and ProVerif result lines, verifies the test vectors, runs 19 prototype tests and repeats the five supplementary studies. It compares all six regenerated CSV and JSON files in a temporary directory with the reference copies, ignoring line endings. A successful run ends with
+
+```text
+All five studies reproduced. All six output files match.
+```
+
+For a quick check of the stored results alone, run `python reproduce.py --check-only`. The Python runner neither invokes ProVerif nor performs a new hardware benchmark. See the [ProVerif instructions](proverif/README.md) and [prototype instructions](prototype/README.md) for those separate steps. The experiments run offline after dependency installation. The public test keys must never be used on operational devices.
+
+## Map from the manuscript to the files
+
+| Section | Study | Reference output | Expected result |
+|---|---|---|---|
+| 6.8–6.9, Table 2 | [ProVerif 2.05](proverif/) | [Handshake](proverif/K4-fba_uav_handshake_result.txt) and [transition](proverif/K4-fba_uav_consensus_envelope_result.txt) | 6 and 5 successful queries respectively |
+| 7.1–7.5, Tables 3–5 | [Python prototype](prototype/) | [Raw observations](results/raspi4b_run_01/raw_timings.csv) and [summary](results/raspi4b_run_01/summary.json) | 3,440 observations. At 40 slots, mean QC verification takes 22.598 ms and sequential quarantine processing takes 6,064.247 ms |
+| 7.6 | [Quorum policy](experiments/policy.py) | [Quorums and outages](experiments/policy.json) | 27 constrained quorums, 19 minimal, 29 admitted fault sets |
+| 7.6 | [Decision identifiers](experiments/decision_ids.py) | [Proofs](experiments/decision_ids.csv) and [signed vectors](experiments/decision_ids.json) | All 351 pairs agree on both identifiers at a fixed release version |
+| 7.7, Table 6 | [Synthetic windows](experiments/sensitivity.py) | [Counts and delays](experiments/sensitivity.csv) | 190 conditions with 10,000 windows each |
+| 7.8, Table 7 | [Network model](experiments/network.py) | [Trial records](experiments/network.csv) | 5,000 trials. At 10% loss, 3,284 of 3,500 node observations meet 150 ms under the group policy |
+| 7.9 | [Compact certificates](experiments/dissemination.py) | [Byte counts](experiments/dissemination.csv) | At 40 slots, a 27-signer certificate shrinks from 5,913 to 2,127 bytes in the test format |
+
+See the [experiment notes](experiments/README.md) for seeds, field definitions, negative controls and assumptions. The [checker](experiments/check_results.py) verifies the signed vectors and recalculates selected paper results. Quorum eligibility in synthetic windows does not measure field false-quarantine rates. Network delays exclude computation and radio contention.
+
+## License
+
+The software and accompanying documentation are available under the [MIT License](LICENSE).

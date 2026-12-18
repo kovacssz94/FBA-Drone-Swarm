@@ -1,0 +1,514 @@
+(*
+  FBA-UAV consensus-envelope and serialized holder-transition model.
+  ProVerif 2.05, typed applied pi calculus.
+
+  Scope:
+    - Ed25519 origin authentication and complete envelope context binding,
+      including phase, mission, configuration, instance, slot, holder,
+      statement hash, and counter;
+    - GS-authorized initial holders and reserve-holder eligibility;
+    - a candidate-independent CONFIGURATION-TRANSITION instance for r -> r+1;
+    - cryptographic verification of a concrete two-validator transition
+      certificate under the old configuration;
+    - activation of the new holder only after certificate application; and
+    - rejection of old-holder or cross-version envelope relabelling.
+
+  The two-validator certificate is a symbolic, fixed-quorum abstraction used to
+  verify message binding and serialized activation. It is not a proof of quorum
+  intersection or liveness for an arbitrary FBAS. Those remain mathematical
+  and deployment-time policy obligations.
+*)
+
+set ignoreTypes = false.
+set preciseActions = true.
+
+type drone_id.
+type slot_id.
+type swarm_id.
+type mission_epoch.
+type manifest_id.
+type configuration_version.
+type instance_id.
+type statement_hash.
+type counter.
+type phase_tag.
+type signing_key.
+type verification_key.
+type activation_marker.
+type suspension_flag.
+type replacement_reason.
+type evidence_hash.
+type statement_value.
+
+free public_network: channel.
+free research_swarm: swarm_id.
+free mission_7: mission_epoch.
+free manifest_7: manifest_id.
+free configuration_0, configuration_1: configuration_version.
+free vote_phase, accept_phase: phase_tag.
+
+free replacement_slot, validator_slot_a, validator_slot_b: slot_id.
+free old_holder_id, new_holder_id: drone_id.
+free validator_a_id, validator_b_id: drone_id.
+
+free quarantine_instance, post_transition_instance: instance_id.
+free quarantine_statement, post_transition_statement: statement_hash.
+free activation_42: activation_marker.
+free suspend_old_holder: suspension_flag.
+free anomaly_replacement: replacement_reason.
+free replacement_evidence_7: evidence_hash.
+
+fun uav_verify_key(signing_key): verification_key.
+fun uav_sign(bitstring, signing_key): bitstring.
+reduc forall message: bitstring, secret_key: signing_key;
+  uav_check_signature(uav_sign(message, secret_key),
+                      uav_verify_key(secret_key)) = message.
+
+(* Abstract fields of the already verified GS-signed mission manifest. *)
+fun current_holder_authorization(
+  swarm_id, mission_epoch, manifest_id, configuration_version,
+  slot_id, drone_id, verification_key
+): bitstring [data].
+fun reserve_holder_authorization(
+  swarm_id, mission_epoch, manifest_id,
+  slot_id, drone_id, verification_key
+): bitstring [data].
+
+(* The configuration-transition instance deliberately excludes the candidate. *)
+fun configuration_transition_instance(
+  mission_epoch, manifest_id, configuration_version, configuration_version
+): instance_id [data].
+
+(* Canonical replacement value. Candidate-specific fields are in the value. *)
+fun replacement_value(
+  swarm_id, mission_epoch, manifest_id,
+  configuration_version, configuration_version, instance_id,
+  slot_id, drone_id, drone_id,
+  activation_marker, suspension_flag, replacement_reason, evidence_hash
+): statement_value [data].
+fun statement_digest(statement_value): statement_hash.
+fun replacement_proposal(statement_value): bitstring [data].
+
+(* Exact consensus-envelope signing input and wire representation. *)
+fun consensus_signing_input(
+  phase_tag, swarm_id, mission_epoch, manifest_id, configuration_version,
+  instance_id, slot_id, drone_id, statement_hash, counter
+): bitstring [data].
+fun consensus_envelope(
+  phase_tag, swarm_id, mission_epoch, manifest_id, configuration_version,
+  instance_id, slot_id, drone_id, statement_hash, counter, bitstring
+): bitstring [data].
+
+(* Anyone may assemble a certificate; acceptance depends on its signatures. *)
+fun transition_certificate(statement_value, bitstring, bitstring): bitstring [data].
+
+event holder_emitted(
+  phase_tag, drone_id, slot_id, configuration_version,
+  instance_id, statement_hash, counter
+).
+event receiver_accepted(
+  phase_tag, drone_id, slot_id, configuration_version,
+  instance_id, statement_hash, counter
+).
+event transition_applied(
+  configuration_version, configuration_version, instance_id,
+  slot_id, drone_id, drone_id, statement_hash,
+  activation_marker, suspension_flag, replacement_reason, evidence_hash,
+  counter, counter
+).
+event configuration_activated(configuration_version).
+
+(* Any accepted envelope originates from the same complete signed context. *)
+query envelope_phase: phase_tag, holder: drone_id, slot: slot_id,
+      configuration: configuration_version, instance: instance_id,
+      statement: statement_hash, sequence: counter;
+  event(receiver_accepted(
+    envelope_phase, holder, slot, configuration, instance, statement, sequence
+  )) ==>
+  event(holder_emitted(
+    envelope_phase, holder, slot, configuration, instance, statement, sequence
+  )).
+
+(* Configuration r+1 accepts only the newly activated physical holder. *)
+query envelope_phase: phase_tag, holder: drone_id, slot: slot_id,
+      instance: instance_id, statement: statement_hash, sequence: counter;
+  event(receiver_accepted(
+    envelope_phase, holder, slot, configuration_1, instance, statement, sequence
+  )) ==>
+  holder = new_holder_id &&
+  slot = replacement_slot &&
+  event(configuration_activated(configuration_1)).
+
+(* Applying the transition requires both old-configuration ACCEPT envelopes. *)
+query old_configuration: configuration_version,
+      new_configuration: configuration_version,
+      instance: instance_id, slot: slot_id,
+      old_holder: drone_id, new_holder: drone_id,
+      statement: statement_hash, activation: activation_marker,
+      suspension: suspension_flag, reason: replacement_reason,
+      evidence: evidence_hash, counter_a: counter, counter_b: counter;
+  event(transition_applied(
+    old_configuration, new_configuration, instance,
+    slot, old_holder, new_holder, statement,
+    activation, suspension, reason, evidence, counter_a, counter_b
+  )) ==>
+  event(holder_emitted(
+    accept_phase, validator_a_id, validator_slot_a, configuration_0,
+    instance, statement, counter_a
+  )) &&
+  event(holder_emitted(
+    accept_phase, validator_b_id, validator_slot_b, configuration_0,
+    instance, statement, counter_b
+  )).
+
+(* Every accepted transition uses the unique candidate-independent instance. *)
+query old_configuration: configuration_version,
+      new_configuration: configuration_version,
+      instance: instance_id, slot: slot_id,
+      old_holder: drone_id, new_holder: drone_id,
+      statement: statement_hash, activation: activation_marker,
+      suspension: suspension_flag, reason: replacement_reason,
+      evidence: evidence_hash, counter_a: counter, counter_b: counter;
+  event(transition_applied(
+    old_configuration, new_configuration, instance,
+    slot, old_holder, new_holder, statement,
+    activation, suspension, reason, evidence, counter_a, counter_b
+  )) ==>
+  old_configuration = configuration_0 &&
+  new_configuration = configuration_1 &&
+  instance = configuration_transition_instance(
+    mission_7, manifest_7, configuration_0, configuration_1
+  ).
+
+(* In the fixed two-validator abstraction, one r -> r+1 step has one value. *)
+query instance: instance_id, statement_1: statement_hash,
+      statement_2: statement_hash,
+      activation_1: activation_marker, activation_2: activation_marker,
+      suspension_1: suspension_flag, suspension_2: suspension_flag,
+      reason_1: replacement_reason, reason_2: replacement_reason,
+      evidence_1: evidence_hash, evidence_2: evidence_hash,
+      counter_a_1: counter, counter_b_1: counter,
+      counter_a_2: counter, counter_b_2: counter;
+  event(transition_applied(
+    configuration_0, configuration_1, instance,
+    replacement_slot, old_holder_id, new_holder_id, statement_1,
+    activation_1, suspension_1, reason_1, evidence_1,
+    counter_a_1, counter_b_1
+  )) &&
+  event(transition_applied(
+    configuration_0, configuration_1, instance,
+    replacement_slot, old_holder_id, new_holder_id, statement_2,
+    activation_2, suspension_2, reason_2, evidence_2,
+    counter_a_2, counter_b_2
+  )) ==>
+  statement_1 = statement_2.
+
+let authorized_sender(
+  identity_secret: signing_key,
+  envelope_phase: phase_tag,
+  configuration: configuration_version,
+  instance: instance_id,
+  slot: slot_id,
+  holder: drone_id,
+  statement: statement_hash
+) =
+  new sequence: counter;
+  let signing_input = consensus_signing_input(
+    envelope_phase, research_swarm, mission_7, manifest_7, configuration,
+    instance, slot, holder, statement, sequence
+  ) in
+  let signature = uav_sign(signing_input, identity_secret) in
+  event holder_emitted(
+    envelope_phase, holder, slot, configuration, instance, statement, sequence
+  );
+  out(public_network, consensus_envelope(
+    envelope_phase, research_swarm, mission_7, manifest_7, configuration,
+    instance, slot, holder, statement, sequence, signature
+  )).
+
+let current_holder_receiver(
+  identity_public: verification_key,
+  expected_phase: phase_tag,
+  expected_configuration: configuration_version,
+  expected_instance: instance_id,
+  expected_slot: slot_id,
+  expected_holder: drone_id,
+  expected_statement: statement_hash
+) =
+  in(public_network, consensus_envelope(
+    =expected_phase, =research_swarm, =mission_7, =manifest_7,
+    =expected_configuration, =expected_instance,
+    =expected_slot, =expected_holder, =expected_statement,
+    sequence: counter, signature: bitstring
+  ));
+  let signing_input = consensus_signing_input(
+    expected_phase, research_swarm, mission_7, manifest_7,
+    expected_configuration, expected_instance,
+    expected_slot, expected_holder, expected_statement, sequence
+  ) in
+  let (=signing_input) =
+    uav_check_signature(signature, identity_public) in
+  event receiver_accepted(
+    expected_phase, expected_holder, expected_slot,
+    expected_configuration, expected_instance,
+    expected_statement, sequence
+  ).
+
+(* A correct old-configuration validator signs at most one transition value. *)
+let transition_validator(
+  identity_secret: signing_key,
+  identity_public: verification_key,
+  validator_slot: slot_id,
+  validator_holder: drone_id,
+  validator_authorization: bitstring,
+  gs_public: verification_key,
+  old_holder_public: verification_key,
+  old_holder_authorization: bitstring,
+  new_holder_public: verification_key,
+  new_holder_reserve_authorization: bitstring
+) =
+  let expected_validator_authorization = current_holder_authorization(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    validator_slot, validator_holder, identity_public
+  ) in
+  let (=expected_validator_authorization) =
+    uav_check_signature(validator_authorization, gs_public) in
+  let expected_old_holder_authorization = current_holder_authorization(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    replacement_slot, old_holder_id, old_holder_public
+  ) in
+  let (=expected_old_holder_authorization) =
+    uav_check_signature(old_holder_authorization, gs_public) in
+  let expected_reserve_authorization = reserve_holder_authorization(
+    research_swarm, mission_7, manifest_7,
+    replacement_slot, new_holder_id, new_holder_public
+  ) in
+  let (=expected_reserve_authorization) =
+    uav_check_signature(new_holder_reserve_authorization, gs_public) in
+
+  in(public_network, replacement_proposal(value: statement_value));
+  let expected_transition_instance = configuration_transition_instance(
+    mission_7, manifest_7, configuration_0, configuration_1
+  ) in
+  let replacement_value(
+    =research_swarm, =mission_7, =manifest_7,
+    =configuration_0, =configuration_1, =expected_transition_instance,
+    =replacement_slot, =old_holder_id, =new_holder_id,
+    activation: activation_marker,
+    suspension: suspension_flag,
+    reason: replacement_reason,
+    evidence: evidence_hash
+  ) = value in
+  let statement = statement_digest(value) in
+  new sequence: counter;
+  let signing_input = consensus_signing_input(
+    accept_phase, research_swarm, mission_7, manifest_7, configuration_0,
+    expected_transition_instance, validator_slot, validator_holder,
+    statement, sequence
+  ) in
+  let signature = uav_sign(signing_input, identity_secret) in
+  event holder_emitted(
+    accept_phase, validator_holder, validator_slot, configuration_0,
+    expected_transition_instance, statement, sequence
+  );
+  out(public_network, consensus_envelope(
+    accept_phase, research_swarm, mission_7, manifest_7, configuration_0,
+    expected_transition_instance, validator_slot, validator_holder,
+    statement, sequence, signature
+  )).
+
+let transition_receiver(
+  gs_public: verification_key,
+  old_holder_public: verification_key,
+  old_holder_authorization: bitstring,
+  new_holder_secret: signing_key,
+  new_holder_public: verification_key,
+  new_holder_reserve_authorization: bitstring,
+  validator_a_public: verification_key,
+  validator_a_authorization: bitstring,
+  validator_b_public: verification_key,
+  validator_b_authorization: bitstring
+) =
+  in(public_network, transition_certificate(
+    value: statement_value,
+    envelope_a: bitstring,
+    envelope_b: bitstring
+  ));
+
+  let expected_old_holder_authorization = current_holder_authorization(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    replacement_slot, old_holder_id, old_holder_public
+  ) in
+  let (=expected_old_holder_authorization) =
+    uav_check_signature(old_holder_authorization, gs_public) in
+  let expected_reserve_authorization = reserve_holder_authorization(
+    research_swarm, mission_7, manifest_7,
+    replacement_slot, new_holder_id, new_holder_public
+  ) in
+  let (=expected_reserve_authorization) =
+    uav_check_signature(new_holder_reserve_authorization, gs_public) in
+  let expected_validator_a_authorization = current_holder_authorization(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    validator_slot_a, validator_a_id, validator_a_public
+  ) in
+  let (=expected_validator_a_authorization) =
+    uav_check_signature(validator_a_authorization, gs_public) in
+  let expected_validator_b_authorization = current_holder_authorization(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    validator_slot_b, validator_b_id, validator_b_public
+  ) in
+  let (=expected_validator_b_authorization) =
+    uav_check_signature(validator_b_authorization, gs_public) in
+
+  let expected_transition_instance = configuration_transition_instance(
+    mission_7, manifest_7, configuration_0, configuration_1
+  ) in
+  let replacement_value(
+    =research_swarm, =mission_7, =manifest_7,
+    =configuration_0, =configuration_1, =expected_transition_instance,
+    =replacement_slot, =old_holder_id, =new_holder_id,
+    activation: activation_marker,
+    suspension: suspension_flag,
+    reason: replacement_reason,
+    evidence: evidence_hash
+  ) = value in
+  let statement = statement_digest(value) in
+
+  let consensus_envelope(
+    =accept_phase, =research_swarm, =mission_7, =manifest_7,
+    =configuration_0, =expected_transition_instance,
+    =validator_slot_a, =validator_a_id, =statement,
+    counter_a: counter, signature_a: bitstring
+  ) = envelope_a in
+  let signing_input_a = consensus_signing_input(
+    accept_phase, research_swarm, mission_7, manifest_7, configuration_0,
+    expected_transition_instance, validator_slot_a, validator_a_id,
+    statement, counter_a
+  ) in
+  let (=signing_input_a) =
+    uav_check_signature(signature_a, validator_a_public) in
+
+  let consensus_envelope(
+    =accept_phase, =research_swarm, =mission_7, =manifest_7,
+    =configuration_0, =expected_transition_instance,
+    =validator_slot_b, =validator_b_id, =statement,
+    counter_b: counter, signature_b: bitstring
+  ) = envelope_b in
+  let signing_input_b = consensus_signing_input(
+    accept_phase, research_swarm, mission_7, manifest_7, configuration_0,
+    expected_transition_instance, validator_slot_b, validator_b_id,
+    statement, counter_b
+  ) in
+  let (=signing_input_b) =
+    uav_check_signature(signature_b, validator_b_public) in
+
+  event transition_applied(
+    configuration_0, configuration_1, expected_transition_instance,
+    replacement_slot, old_holder_id, new_holder_id, statement,
+    activation, suspension, reason, evidence, counter_a, counter_b
+  );
+  event configuration_activated(configuration_1);
+  (
+    !authorized_sender(
+      new_holder_secret, accept_phase, configuration_1,
+      post_transition_instance, replacement_slot, new_holder_id,
+      post_transition_statement
+    )
+    |
+    !current_holder_receiver(
+      new_holder_public, accept_phase, configuration_1,
+      post_transition_instance, replacement_slot, new_holder_id,
+      post_transition_statement
+    )
+  ).
+
+process
+  new gs_secret: signing_key;
+  new old_holder_secret: signing_key;
+  new new_holder_secret: signing_key;
+  new validator_a_secret: signing_key;
+  new validator_b_secret: signing_key;
+
+  let gs_public = uav_verify_key(gs_secret) in
+  let old_holder_public = uav_verify_key(old_holder_secret) in
+  let new_holder_public = uav_verify_key(new_holder_secret) in
+  let validator_a_public = uav_verify_key(validator_a_secret) in
+  let validator_b_public = uav_verify_key(validator_b_secret) in
+
+  let old_holder_authorization = uav_sign(current_holder_authorization(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    replacement_slot, old_holder_id, old_holder_public
+  ), gs_secret) in
+  let new_holder_reserve_authorization = uav_sign(reserve_holder_authorization(
+    research_swarm, mission_7, manifest_7,
+    replacement_slot, new_holder_id, new_holder_public
+  ), gs_secret) in
+  let validator_a_authorization = uav_sign(current_holder_authorization(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    validator_slot_a, validator_a_id, validator_a_public
+  ), gs_secret) in
+  let validator_b_authorization = uav_sign(current_holder_authorization(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    validator_slot_b, validator_b_id, validator_b_public
+  ), gs_secret) in
+
+  out(public_network, gs_public);
+  out(public_network, old_holder_public);
+  out(public_network, new_holder_public);
+  out(public_network, validator_a_public);
+  out(public_network, validator_b_public);
+  out(public_network, old_holder_authorization);
+  out(public_network, new_holder_reserve_authorization);
+  out(public_network, validator_a_authorization);
+  out(public_network, validator_b_authorization);
+
+  let expected_transition_instance = configuration_transition_instance(
+    mission_7, manifest_7, configuration_0, configuration_1
+  ) in
+  let honest_transition_value = replacement_value(
+    research_swarm, mission_7, manifest_7,
+    configuration_0, configuration_1, expected_transition_instance,
+    replacement_slot, old_holder_id, new_holder_id,
+    activation_42, suspend_old_holder,
+    anomaly_replacement, replacement_evidence_7
+  ) in
+  out(public_network, replacement_proposal(honest_transition_value));
+
+  (
+    !authorized_sender(
+      old_holder_secret, vote_phase, configuration_0,
+      quarantine_instance, replacement_slot, old_holder_id,
+      quarantine_statement
+    )
+    |
+    !current_holder_receiver(
+      old_holder_public, vote_phase, configuration_0,
+      quarantine_instance, replacement_slot, old_holder_id,
+      quarantine_statement
+    )
+    |
+    transition_validator(
+      validator_a_secret, validator_a_public,
+      validator_slot_a, validator_a_id, validator_a_authorization,
+      gs_public,
+      old_holder_public, old_holder_authorization,
+      new_holder_public, new_holder_reserve_authorization
+    )
+    |
+    transition_validator(
+      validator_b_secret, validator_b_public,
+      validator_slot_b, validator_b_id, validator_b_authorization,
+      gs_public,
+      old_holder_public, old_holder_authorization,
+      new_holder_public, new_holder_reserve_authorization
+    )
+    |
+    !transition_receiver(
+      gs_public,
+      old_holder_public, old_holder_authorization,
+      new_holder_secret, new_holder_public,
+      new_holder_reserve_authorization,
+      validator_a_public, validator_a_authorization,
+      validator_b_public, validator_b_authorization
+    )
+  )

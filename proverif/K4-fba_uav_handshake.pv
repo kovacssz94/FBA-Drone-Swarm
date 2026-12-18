@@ -1,0 +1,380 @@
+(*
+  FBA-UAV authenticated neighbour handshake and protected navigation channel.
+  ProVerif 2.05, typed applied pi calculus.
+
+  Scope:
+    - signed M1 and signed M2;
+    - ephemeral X25519 with transcript-bound, direction-separated HKDF outputs;
+    - HMAC M3/M4 explicit key confirmation;
+    - origin authentication of one protected record in each direction; and
+    - secrecy of phase-0 navigation payloads after phase-1 disclosure of both
+      long-term Ed25519 signing keys.
+
+  The trusted public keys passed to the roles represent registry entries from
+  an already verified GS-signed mission manifest. Manifest processing, PUF
+  reconstruction, replay-window state, RNG quality, and erasure are outside
+  this symbolic message-flow model.
+*)
+
+set ignoreTypes = false.
+
+type drone_id.
+type swarm_id.
+type mission_epoch.
+type manifest_id.
+type configuration_version.
+type message_type.
+type nonce.
+type scalar.
+type point.
+type signing_key.
+type verification_key.
+type session_key.
+type aead_nonce.
+
+free public_network: channel.
+free research_swarm: swarm_id.
+free mission_7: mission_epoch.
+free manifest_7: manifest_id.
+free configuration_0: configuration_version.
+free navigation_state: message_type.
+free initiator_id, responder_id: drone_id.
+free initiator_navigation_secret: bitstring [private].
+free responder_navigation_secret: bitstring [private].
+
+(* Ed25519 is represented as an ideal public-key signature primitive. *)
+fun uav_verify_key(signing_key): verification_key.
+fun uav_sign(bitstring, signing_key): bitstring.
+reduc forall message: bitstring, secret_key: signing_key;
+  uav_check_signature(uav_sign(message, secret_key),
+                      uav_verify_key(secret_key)) = message.
+
+(* The sole X25519 equation needed by this protocol model. *)
+fun x25519_public(scalar): point.
+fun x25519_shared(scalar, point): bitstring.
+equation forall left: scalar, right: scalar;
+  x25519_shared(left, x25519_public(right)) =
+  x25519_shared(right, x25519_public(left)).
+
+fun hash(bitstring): bitstring.
+
+(* Canonical, domain-separated handshake encodings. *)
+fun initial_transcript(
+  swarm_id, mission_epoch, manifest_id, drone_id, drone_id, nonce, point
+): bitstring [data].
+fun full_transcript(
+  swarm_id, mission_epoch, manifest_id, drone_id, drone_id,
+  nonce, nonce, point, point
+): bitstring [data].
+fun responder_signature_input(bitstring): bitstring [data].
+
+fun neighbor_init(
+  swarm_id, mission_epoch, manifest_id, drone_id, drone_id,
+  nonce, point, bitstring
+): bitstring [data].
+fun neighbor_response(
+  drone_id, drone_id, manifest_id, nonce, point, bitstring
+): bitstring [data].
+fun neighbor_finish(bitstring, bitstring): bitstring [data].
+fun neighbor_ack(bitstring, bitstring): bitstring [data].
+
+(* Independent HKDF labels model the fixed 120-byte output partition. *)
+fun traffic_i_to_r(bitstring, bitstring): session_key.
+fun traffic_r_to_i(bitstring, bitstring): session_key.
+fun confirmation_i_to_r(bitstring, bitstring): session_key.
+fun confirmation_r_to_i(bitstring, bitstring): session_key.
+fun nonce_i_to_r(bitstring, bitstring, nonce): aead_nonce.
+fun nonce_r_to_i(bitstring, bitstring, nonce): aead_nonce.
+fun initiator_confirmation_input(bitstring): bitstring [data].
+fun responder_confirmation_input(bitstring): bitstring [data].
+fun hmac(bitstring, session_key): bitstring.
+
+(* Ideal authenticated encryption. The concrete replay window is not modeled. *)
+fun navigation_aad(
+  swarm_id, mission_epoch, manifest_id, configuration_version,
+  drone_id, drone_id, bitstring, message_type, nonce
+): bitstring [data].
+fun aead_encrypt(bitstring, session_key, aead_nonce, bitstring): bitstring.
+reduc forall plaintext: bitstring, key: session_key,
+             frame_nonce: aead_nonce, aad: bitstring;
+  aead_decrypt(aead_encrypt(plaintext, key, frame_nonce, aad),
+               key, frame_nonce, aad) = plaintext.
+fun protected_navigation(
+  drone_id, drone_id, configuration_version, message_type, nonce, bitstring
+): bitstring [data].
+
+event initiator_sent_m1(drone_id, drone_id, nonce, point).
+event responder_verified_m1(drone_id, drone_id, nonce, point).
+event responder_sent_m2(
+  drone_id, drone_id, bitstring, session_key, session_key
+).
+event initiator_verified_m2(
+  drone_id, drone_id, bitstring, session_key, session_key
+).
+event initiator_sent_m3(
+  drone_id, drone_id, bitstring, session_key, session_key
+).
+event responder_accepted_session(
+  drone_id, drone_id, bitstring, session_key, session_key
+).
+event initiator_accepted_session(
+  drone_id, drone_id, bitstring, session_key, session_key
+).
+event navigation_sent(
+  drone_id, drone_id, bitstring, configuration_version,
+  message_type, nonce, bitstring
+).
+event navigation_received(
+  drone_id, drone_id, bitstring, configuration_version,
+  message_type, nonce, bitstring
+).
+
+(* M1 is intentionally non-injective: the same valid M1 may be replayed. *)
+query i: drone_id, r: drone_id, ni: nonce, ei: point;
+  event(responder_verified_m1(i, r, ni, ei)) ==>
+  event(initiator_sent_m1(i, r, ni, ei)).
+
+(* Initiator commit follows the responder's M3 verification and M4 output. *)
+query i: drone_id, r: drone_id, transcript_hash: bitstring,
+      key_i_to_r: session_key, key_r_to_i: session_key;
+  inj-event(initiator_accepted_session(
+    i, r, transcript_hash, key_i_to_r, key_r_to_i
+  )) ==>
+  inj-event(responder_accepted_session(
+    i, r, transcript_hash, key_i_to_r, key_r_to_i
+  )).
+
+(* Responder commit requires an initiator-generated, transcript-bound M3. *)
+query i: drone_id, r: drone_id, transcript_hash: bitstring,
+      key_i_to_r: session_key, key_r_to_i: session_key;
+  inj-event(responder_accepted_session(
+    i, r, transcript_hash, key_i_to_r, key_r_to_i
+  )) ==>
+  inj-event(initiator_sent_m3(
+    i, r, transcript_hash, key_i_to_r, key_r_to_i
+  )).
+
+(* The query covers both directions and binds the full protected-frame context. *)
+query sender: drone_id, receiver: drone_id, transcript_hash: bitstring,
+      configuration: configuration_version, frame_type: message_type,
+      sequence: nonce, payload: bitstring;
+  inj-event(navigation_received(
+    sender, receiver, transcript_hash, configuration,
+    frame_type, sequence, payload
+  )) ==>
+  inj-event(navigation_sent(
+    sender, receiver, transcript_hash, configuration,
+    frame_type, sequence, payload
+  )).
+
+(* Both queries are evaluated after the phase-1 disclosure below. *)
+query attacker(initiator_navigation_secret).
+query attacker(responder_navigation_secret).
+
+let initiator(
+  identity_secret: signing_key,
+  responder_public: verification_key
+) =
+  new ephemeral_i: scalar;
+  new nonce_i: nonce;
+  let public_i = x25519_public(ephemeral_i) in
+  let transcript_i = initial_transcript(
+    research_swarm, mission_7, manifest_7,
+    initiator_id, responder_id, nonce_i, public_i
+  ) in
+  let signature_i = uav_sign(hash(transcript_i), identity_secret) in
+  event initiator_sent_m1(initiator_id, responder_id, nonce_i, public_i);
+  out(public_network, neighbor_init(
+    research_swarm, mission_7, manifest_7,
+    initiator_id, responder_id, nonce_i, public_i, signature_i
+  ));
+
+  in(public_network, neighbor_response(
+    =initiator_id, =responder_id, =manifest_7,
+    nonce_j: nonce, public_j: point, signature_j: bitstring
+  ));
+  let transcript = full_transcript(
+    research_swarm, mission_7, manifest_7,
+    initiator_id, responder_id,
+    nonce_i, nonce_j, public_i, public_j
+  ) in
+  let transcript_hash = hash(transcript) in
+  let expected_responder_signature = hash(
+    responder_signature_input(transcript)
+  ) in
+  let (=expected_responder_signature) =
+    uav_check_signature(signature_j, responder_public) in
+  let shared = x25519_shared(ephemeral_i, public_j) in
+  let key_i_to_r = traffic_i_to_r(shared, transcript_hash) in
+  let key_r_to_i = traffic_r_to_i(shared, transcript_hash) in
+  let confirmation_key_i = confirmation_i_to_r(shared, transcript_hash) in
+  let confirmation_key_j = confirmation_r_to_i(shared, transcript_hash) in
+  event initiator_verified_m2(
+    initiator_id, responder_id, transcript_hash, key_i_to_r, key_r_to_i
+  );
+
+  let confirmation_i = hmac(
+    initiator_confirmation_input(transcript_hash), confirmation_key_i
+  ) in
+  event initiator_sent_m3(
+    initiator_id, responder_id, transcript_hash, key_i_to_r, key_r_to_i
+  );
+  out(public_network, neighbor_finish(transcript_hash, confirmation_i));
+
+  in(public_network, neighbor_ack(=transcript_hash, confirmation_j: bitstring));
+  let expected_confirmation_j = hmac(
+    responder_confirmation_input(transcript_hash), confirmation_key_j
+  ) in
+  let (=expected_confirmation_j) = confirmation_j in
+  event initiator_accepted_session(
+    initiator_id, responder_id, transcript_hash, key_i_to_r, key_r_to_i
+  );
+
+  (* Receive one responder-to-initiator protected navigation record. *)
+  in(public_network, protected_navigation(
+    =responder_id, =initiator_id, =configuration_0, =navigation_state,
+    sequence_r: nonce, protected_payload_r: bitstring
+  ));
+  let aad_r = navigation_aad(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    responder_id, initiator_id, transcript_hash,
+    navigation_state, sequence_r
+  ) in
+  let frame_nonce_r = nonce_r_to_i(shared, transcript_hash, sequence_r) in
+  let payload_r = aead_decrypt(
+    protected_payload_r, key_r_to_i, frame_nonce_r, aad_r
+  ) in
+  event navigation_received(
+    responder_id, initiator_id, transcript_hash, configuration_0,
+    navigation_state, sequence_r, payload_r
+  );
+
+  (* Send one initiator-to-responder protected navigation record. *)
+  new sequence_i: nonce;
+  let aad_i = navigation_aad(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    initiator_id, responder_id, transcript_hash,
+    navigation_state, sequence_i
+  ) in
+  let frame_nonce_i = nonce_i_to_r(shared, transcript_hash, sequence_i) in
+  event navigation_sent(
+    initiator_id, responder_id, transcript_hash, configuration_0,
+    navigation_state, sequence_i, initiator_navigation_secret
+  );
+  out(public_network, protected_navigation(
+    initiator_id, responder_id, configuration_0, navigation_state, sequence_i,
+    aead_encrypt(
+      initiator_navigation_secret, key_i_to_r, frame_nonce_i, aad_i
+    )
+  )).
+
+let responder(
+  identity_secret: signing_key,
+  initiator_public: verification_key
+) =
+  in(public_network, neighbor_init(
+    =research_swarm, =mission_7, =manifest_7,
+    =initiator_id, =responder_id,
+    nonce_i: nonce, public_i: point, signature_i: bitstring
+  ));
+  let transcript_i = initial_transcript(
+    research_swarm, mission_7, manifest_7,
+    initiator_id, responder_id, nonce_i, public_i
+  ) in
+  let expected_initiator_signature = hash(transcript_i) in
+  let (=expected_initiator_signature) =
+    uav_check_signature(signature_i, initiator_public) in
+  event responder_verified_m1(initiator_id, responder_id, nonce_i, public_i);
+
+  new ephemeral_j: scalar;
+  new nonce_j: nonce;
+  let public_j = x25519_public(ephemeral_j) in
+  let transcript = full_transcript(
+    research_swarm, mission_7, manifest_7,
+    initiator_id, responder_id,
+    nonce_i, nonce_j, public_i, public_j
+  ) in
+  let transcript_hash = hash(transcript) in
+  let shared = x25519_shared(ephemeral_j, public_i) in
+  let key_i_to_r = traffic_i_to_r(shared, transcript_hash) in
+  let key_r_to_i = traffic_r_to_i(shared, transcript_hash) in
+  let confirmation_key_i = confirmation_i_to_r(shared, transcript_hash) in
+  let confirmation_key_j = confirmation_r_to_i(shared, transcript_hash) in
+  let signature_j = uav_sign(
+    hash(responder_signature_input(transcript)), identity_secret
+  ) in
+  event responder_sent_m2(
+    initiator_id, responder_id, transcript_hash, key_i_to_r, key_r_to_i
+  );
+  out(public_network, neighbor_response(
+    initiator_id, responder_id, manifest_7,
+    nonce_j, public_j, signature_j
+  ));
+
+  in(public_network, neighbor_finish(=transcript_hash, confirmation_i: bitstring));
+  let expected_confirmation_i = hmac(
+    initiator_confirmation_input(transcript_hash), confirmation_key_i
+  ) in
+  let (=expected_confirmation_i) = confirmation_i in
+  event responder_accepted_session(
+    initiator_id, responder_id, transcript_hash, key_i_to_r, key_r_to_i
+  );
+  let confirmation_j = hmac(
+    responder_confirmation_input(transcript_hash), confirmation_key_j
+  ) in
+  out(public_network, neighbor_ack(transcript_hash, confirmation_j));
+
+  (* Send one responder-to-initiator protected navigation record. *)
+  new sequence_r: nonce;
+  let aad_r = navigation_aad(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    responder_id, initiator_id, transcript_hash,
+    navigation_state, sequence_r
+  ) in
+  let frame_nonce_r = nonce_r_to_i(shared, transcript_hash, sequence_r) in
+  event navigation_sent(
+    responder_id, initiator_id, transcript_hash, configuration_0,
+    navigation_state, sequence_r, responder_navigation_secret
+  );
+  out(public_network, protected_navigation(
+    responder_id, initiator_id, configuration_0, navigation_state, sequence_r,
+    aead_encrypt(
+      responder_navigation_secret, key_r_to_i, frame_nonce_r, aad_r
+    )
+  ));
+
+  (* Receive one initiator-to-responder protected navigation record. *)
+  in(public_network, protected_navigation(
+    =initiator_id, =responder_id, =configuration_0, =navigation_state,
+    sequence_i: nonce, protected_payload_i: bitstring
+  ));
+  let aad_i = navigation_aad(
+    research_swarm, mission_7, manifest_7, configuration_0,
+    initiator_id, responder_id, transcript_hash,
+    navigation_state, sequence_i
+  ) in
+  let frame_nonce_i = nonce_i_to_r(shared, transcript_hash, sequence_i) in
+  let payload_i = aead_decrypt(
+    protected_payload_i, key_i_to_r, frame_nonce_i, aad_i
+  ) in
+  event navigation_received(
+    initiator_id, responder_id, transcript_hash, configuration_0,
+    navigation_state, sequence_i, payload_i
+  ).
+
+process
+  new initiator_identity_secret: signing_key;
+  new responder_identity_secret: signing_key;
+  let initiator_public = uav_verify_key(initiator_identity_secret) in
+  let responder_public = uav_verify_key(responder_identity_secret) in
+  out(public_network, initiator_public);
+  out(public_network, responder_public);
+  (
+    (!initiator(initiator_identity_secret, responder_public))
+    |
+    (!responder(responder_identity_secret, initiator_public))
+    |
+    (phase 1;
+      out(public_network, initiator_identity_secret);
+      out(public_network, responder_identity_secret))
+  )
