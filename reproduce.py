@@ -1,4 +1,4 @@
-"""Check archived evidence, test the prototype and replay five software studies."""
+"""Check archived evidence, test the prototype and run seven software studies."""
 import argparse
 import os
 from pathlib import Path
@@ -18,9 +18,17 @@ STUDIES = {
 }
 
 
-def run(folder, script):
+def run(folder, script, *args):
     print(f"Running {script}.py", flush=True)
-    subprocess.run([sys.executable, "-E", "-B", f"{script}.py"], cwd=folder, check=True)
+    if script == "quorum_cost" and args:
+        env = dict(os.environ, PYTHONHASHSEED="0")
+        for key in ("PYTHONOPTIMIZE", "PYTHONPATH"):
+            env.pop(key, None)
+        subprocess.run([sys.executable, "-B", f"{script}.py", *args],
+                       env=env, cwd=folder, check=True)
+    else:
+        subprocess.run([sys.executable, "-E", "-B", f"{script}.py", *args],
+                       cwd=folder, check=True)
 
 
 def main():
@@ -30,6 +38,8 @@ def main():
     args = parser.parse_args()
     run(SOURCE.parent, "check_archive")
     run(SOURCE, "check_results")
+    run(SOURCE, "quorum_cost")
+    run(SOURCE, "enforcement")
     if args.check_only:
         return
 
@@ -40,7 +50,9 @@ def main():
     subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests"],
                    cwd=prototype, env=env, check=True)
     with tempfile.TemporaryDirectory(prefix="fba-") as temp:
-        work = Path(temp)
+        work = Path(temp).resolve()
+        run(SOURCE, "quorum_cost", "--out", work / "quorum_cost.csv")
+        run(SOURCE, "enforcement", "--out", work / "enforcement.csv")
         for script in (*STUDIES, "check_results"):
             shutil.copyfile(SOURCE / f"{script}.py", work / f"{script}.py")
         for script in STUDIES:
@@ -51,9 +63,11 @@ def main():
             if (work / name).read_text(encoding="utf-8") !=
                (SOURCE / name).read_text(encoding="utf-8")
         ]
+        if (work / "enforcement.csv").read_text() != (SOURCE / "enforcement.csv").read_text():
+            differences.append("enforcement.csv")
         if differences:
             raise SystemExit("Reference mismatch in " + ", ".join(differences))
-        print("All five studies reproduced. All six output files match.")
+        print("All seven studies ran. Seven deterministic outputs match. Local timings vary.")
 
 
 if __name__ == "__main__":
