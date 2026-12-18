@@ -19,7 +19,7 @@ python -m pip install -r requirements.txt
 python reproduce.py
 ```
 
-The runner checks the archived Pi statistics and ProVerif result lines, verifies the test vectors, runs 19 prototype tests and repeats the seven supplementary studies. It compares seven deterministic outputs with the archived copies, ignoring line endings. It also recomputes the original PC timing statistics and measures them again locally. New timings depend on the machine and system load. All new outputs go to a temporary directory. A successful run ends with
+The runner checks the archived Pi statistics and ProVerif result lines, verifies the test vectors, runs four untimed voting checks and 19 prototype tests, and repeats the seven supplementary studies. It compares seven deterministic outputs with the archived copies, ignoring line endings. It also recomputes the original PC timing statistics and measures them again locally. New timings depend on the machine and system load. All new outputs go to a temporary directory. A successful run ends with
 
 ```text
 All seven studies ran. Seven deterministic outputs match. Local timings vary.
@@ -27,11 +27,14 @@ All seven studies ran. Seven deterministic outputs match. Local timings vary.
 
 For a quick check of the stored results alone, run `python reproduce.py --check-only`. The Python runner neither invokes ProVerif nor performs a new hardware benchmark. See the [ProVerif instructions](proverif/README.md) and [prototype instructions](prototype/README.md) for those separate steps. The experiments run offline after dependency installation. The public test keys must never be used on operational devices.
 
+Run `python experiments/voting_regression.py` for the four signing checks alone. The Pi benchmark assumes a single proposal and continuously valid local inputs. It tracks emissions separately by phase. The [untimed reference wrapper](experiments/README.md#untimed-voting-checks) adds a fresh local check before each signature and a shared in-memory lock across phases. The original timings exclude those checks.
+
 ## Map from the manuscript to the files
 
 | Section | Study | Reference output | Expected result |
 |---|---|---|---|
 | 6.8–6.9, Table 2 | [ProVerif 2.05](proverif/) | [Handshake](proverif/K4-fba_uav_handshake_result.txt) and [transition](proverif/K4-fba_uav_consensus_envelope_result.txt) | 6 and 5 successful queries respectively |
+| 7.1 | [Untimed voting checks](experiments/voting_regression.py) | [T1–T4 results](experiments/README.md#untimed-voting-checks) | 5, 4, 4 and 4 accepts respectively. All five validators verify a certificate in each case. |
 | 7.1–7.5, Tables 3–5 | [Python prototype](prototype/) | [Raw observations](results/raspi4b_run_01/raw_timings.csv) and [summary](results/raspi4b_run_01/summary.json) | 3,440 observations. At 40 slots, mean QC verification takes 22.598 ms and sequential quarantine processing takes 6,064.247 ms |
 | 7.6 | [Quorum policy](experiments/policy.py) | [Quorums and outages](experiments/policy.json) | 27 constrained quorums, 19 minimal, 29 admitted fault sets |
 | 7.6 | [Decision identifiers](experiments/decision_ids.py) | [Proofs](experiments/decision_ids.csv) and [signed vectors](experiments/decision_ids.json) | All 351 pairs agree on both identifiers at a fixed release version |

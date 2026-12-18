@@ -1,4 +1,4 @@
-"""Check archived evidence, test the prototype and run seven software studies."""
+"""Check archived evidence, run voting regressions, test the prototype and run seven studies."""
 import argparse
 import os
 from pathlib import Path
@@ -43,6 +43,7 @@ def main():
     if args.check_only:
         return
 
+    run(SOURCE, "voting_regression")
     prototype = SOURCE.parent / "prototype"
     print("Running the benchmark prototype unit tests", flush=True)
     env = dict(os.environ, PYTHONPATH=str(prototype / "src"))

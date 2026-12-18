@@ -13,6 +13,23 @@ python quorum_cost.py
 python enforcement.py
 ```
 
+## Untimed voting checks
+
+Run `python voting_regression.py` from this directory. The four checks in Section 7.1 use a reference wrapper around the archived validator's signing, delivery, support and certificate functions. The wrapper reads a synthetic local validity flag before signing and keeps one statement hash per signer, epoch, configuration and instance across both phases. It uses volatile state in a single process. Sensor validation, durable storage, concurrency and processing time are outside these checks.
+
+Each case starts with a fresh four-of-five policy. After two peers issue ACCEPT, their signatures intersect every slice of slot 000, but no certificate exists yet. The script checks that the original support test succeeds before testing whether slot 000 may sign. The table gives the results for all five slots combined.
+
+| Case | Local condition at slot 000 | VOTE | ACCEPT | ACCEPT at slot 000 | Validators verifying the final proof |
+|---|---|---:|---:|---|---:|
+| T1 | All inputs remain valid | 5 | 5 | Signed | 5/5 |
+| T2 | Invalid throughout | 4 | 4 | Withheld | 5/5 |
+| T3 | Valid at VOTE, invalid before ACCEPT | 5 | 4 | Withheld | 5/5 |
+| T4 | Valid for both proposals, locked on a different value | 5 | 4 | Blocked by lock | 5/5 |
+
+T1–T3 use a quarantine proposal targeting a non-voting reserve. In T4, slot 000 votes for reserve X and the four peers vote for reserve Y in the same transition instance. All four accepts certify Y. In T2–T4 the script checks that slot 000 is absent from the certificate and can still verify it. None of these checks modifies the benchmark implementation or reruns a timing experiment.
+
+## Seven software studies
+
 * **Section 7.6** — policy.json lists all and minimal quorums, worst overlaps and viable minimal quorums by unavailable set, including the empty set. Each character identifies a distinct slot. Policy entries contain trusted peers, threshold excluding self, and group minima. The checker assumes already well-formed inputs. The command checks this specific seven-slot policy and a negative control admitting triples. This is a reference test, separate from the original manifest parser.
 * **Section 7.6, PC timings** — quorum_cost.py uses the prototype's unmodified is_quorum function. Before timing, it checks that both policies accept exactly the signer sets in policy.json. A sweep tests all 127 nonempty subsets in the same order. Four warm-up batches per policy precede 20 measured batches per policy, alternating which policy runs first. Each batch contains 100 sweeps. The timer is perf_counter_ns. Divide elapsed_ns by 100,000 to obtain microseconds per sweep. Policy construction, signature checks and message delivery are excluded. Both accepted and rejected candidates contribute, so early exits affect the comparison.
 
